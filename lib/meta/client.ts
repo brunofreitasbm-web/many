@@ -970,7 +970,10 @@ export async function subscribeInstagramAccountToWebhooks(
         Authorization: `Bearer ${accessToken}`,
       },
       body: JSON.stringify({
-        subscribed_fields: ["comments", "messages"],
+        // Button taps are a field of their own, not part of "messages".
+        // "messaging_seen" is left out on purpose: it would turn on the
+        // automatic follow-up to people who only read the opening DM.
+        subscribed_fields: ["comments", "messages", "messaging_postbacks"],
       }),
     }
   );
