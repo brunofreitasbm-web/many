@@ -19,6 +19,7 @@
     "@prisma/adapter-pg": "^7.10.1",
     "@prisma/client": "^7.10.1",
     "@vercel/analytics": "^2.0.1",
+    "@zernio/node": "^0.4.496",
     "bullmq": "^5.76.4",
     "ioredis": "^5.10.1",
     "next": "^16.5.3",
