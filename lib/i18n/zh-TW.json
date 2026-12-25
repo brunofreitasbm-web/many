@@ -468,5 +468,21 @@
   "{name} Campaign Report": "{name} 活動報表",
   "{type} post": "{type} 貼文",
   "”": "」",
-  "← Campaigns": "← 返回活動列表"
+  "← Campaigns": "← 返回活動列表",
+  "Could not load the accounts": "無法載入帳號",
+  "No Instagram account connected yet.": "尚未連接任何 Instagram 帳號。",
+  "Answering": "回覆中",
+  "Reconnect needed": "需要重新連接",
+  "No active campaign": "沒有啟用中的活動",
+  "Sends failing": "傳送失敗",
+  "Pause": "暫停",
+  "Could not save": "無法儲存",
+  "Nothing is answered while paused. On resume, keyword comments from the last 3 days may still be answered.": "暫停期間不會回覆。繼續後，最近 3 天含關鍵字的留言仍可能收到回覆。",
+  "Sent today": "今日已傳送",
+  "Failed today": "今日失敗",
+  "Active campaigns": "啟用中的活動",
+  "Latest conversations": "最近對話",
+  "See reach": "查看觸及",
+  "Reach of the last 25 posts": "最近 25 則貼文的觸及",
+  "No conversations yet": "尚無對話"
 }

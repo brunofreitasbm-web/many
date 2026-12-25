@@ -468,5 +468,21 @@
   "{name} Campaign Report": "Relatório da campanha {name}",
   "{type} post": "Publicação {type}",
   "”": "”",
-  "← Campaigns": "← Campanhas"
+  "← Campaigns": "← Campanhas",
+  "Could not load the accounts": "Não foi possível carregar as contas",
+  "No Instagram account connected yet.": "Nenhuma conta do Instagram conectada ainda.",
+  "Answering": "Respondendo",
+  "Reconnect needed": "Precisa reconectar",
+  "No active campaign": "Sem campanha ativa",
+  "Sends failing": "Envios falhando",
+  "Pause": "Pausar",
+  "Could not save": "Não foi possível salvar",
+  "Nothing is answered while paused. On resume, keyword comments from the last 3 days may still be answered.": "Enquanto pausada, nada é respondido. Ao retomar, comentários com palavra-chave dos últimos 3 dias ainda podem ser respondidos.",
+  "Sent today": "Enviadas hoje",
+  "Failed today": "Falhas hoje",
+  "Active campaigns": "Campanhas ativas",
+  "Latest conversations": "Últimas conversas",
+  "See reach": "Ver alcance",
+  "Reach of the last 25 posts": "Alcance dos últimos 25 posts",
+  "No conversations yet": "Nenhuma conversa ainda"
 }

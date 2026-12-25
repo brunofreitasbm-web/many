@@ -1726,6 +1726,13 @@ async function dispatchJob(job: Job<DmQueueJob>): Promise<void> {
 }
 
 async function processJob(job: Job<DmQueueJob>): Promise<void> {
+  // Jobs queued before the account was paused (follow-ups, retries) are dropped.
+  const paused = await prisma.instagramAccount.findFirst({
+    where: { instagramId: job.data.instagramAccountId, paused: true },
+    select: { id: true },
+  });
+  if (paused) return;
+
   try {
     await dispatchJob(job);
   } catch (error) {
