@@ -130,7 +130,7 @@ Link válido por 7 dias, de uso único e cancelável, sem acesso ao painel.
 
 - **Zernio:** conexão com o Instagram, envio e avisos de eventos.
 - **Vercel:** painel e recebimento dos eventos.
-- **Tudo na Vercel** (mudou em 25/12/2026, antes era Railway): painel, processo de envio como Daemon (beta), banco no Neon e fila no Redis Cloud pelo Marketplace.
+- **Tudo na Vercel** (mudou em 25/12/2026, antes era Railway): painel, envio sob demanda em funções e tarefas agendadas (sem serviço sempre ligado, para não gerar custo extra), banco no Neon e fila no Redis Cloud pelo Marketplace.
 - **Banco no Neon, não no Supabase:** o Supabase pode expor tabelas públicas pela API de dados, e aqui ficam tokens e conversas.
 - **E-mail de login:** SMTP do Brevo, que você já usa, em `EMAIL_SERVER`; acesso restrito por `ALLOWED_EMAILS`.
 - **IA:** API da Anthropic, paga por uso, com modelo rápido e econômico e teto de gasto mensal.

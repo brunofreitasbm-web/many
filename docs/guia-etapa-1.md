@@ -14,7 +14,7 @@ O Zernio é um serviço intermediário: a conexão usa o aplicativo dele, já ap
 | Serviço | Custo |
 |---|---|
 | Zernio | 2 contas grátis, sem cartão. Da 3ª à 10ª, US$ 6 por conta/mês |
-| Vercel (Pro) | Painel já incluído no plano. O processo de envio (1 GB sempre ligado) custa cerca de US$ 8/mês em memória, mais o processamento; o crédito de US$ 20 do Pro pode cobrir |
+| Vercel (Pro) | Sem serviço sempre ligado: o envio roda só quando há o que enviar. O uso é pequeno, mas conta no crédito do Pro, que é dividido com seus outros projetos |
 | Neon (banco) | Plano Free |
 | Redis Cloud (fila) | Plano grátis de 30 MB |
 | Brevo | Sua conta atual |
@@ -67,7 +67,6 @@ No projeto `many`, em **Settings → Environment Variables**, ambiente **Product
 | `EMAIL_SERVER` | endereço SMTP do Brevo (abaixo) |
 | `EMAIL_FROM` | remetente verificado no Brevo |
 | `COMMENT_DM_MAX_PER_HOUR` | `90` |
-| `COMMENT_POLL_INTERVAL_MS` | `900000` (15 minutos; assim o banco grátis consegue descansar) |
 
 Nenhuma variável da Meta é necessária. A chave do Zernio é colada no painel, no passo 4.
 
@@ -81,13 +80,16 @@ No login, troque `@` por `%40`.
 
 ## 3. Publicar
 
-O processo de envio roda como um [Daemon](https://vercel.com/docs/daemons) da própria Vercel (recurso em beta), definido em `vercel.json` e `Dockerfile.worker`. Ele só liga em produção.
+Não há processo sempre ligado. Cada comentário ou direct recebido é respondido na hora pela própria Vercel. Duas tarefas agendadas completam o trabalho (exigem o plano Pro):
 
-Publique a `main` (Deployments → Redeploy). A publicação cria as tabelas do banco, o painel e o processo de envio.
+- a cada 5 minutos: envia o que ficou para depois (nova tentativa, limite por hora, mensagem de acompanhamento). Se não houver nada, nem acorda o banco;
+- a cada 15 minutos: procura comentários que o Instagram não avisou.
+
+Publique a `main` (Deployments → Redeploy). A publicação cria as tabelas do banco e o painel.
+
+**Plano grátis do Neon** (100 horas de computação e 1 GB): a busca de 15 minutos deve usar cerca de 60 horas por mês, numa estimativa com o menor tamanho (0,25 CU). No Neon, deixe o tamanho máximo do banco em 0,25 CU e acompanhe o consumo em **Usage**. Se passar de 80, aumente o intervalo em `vercel.json`.
 
 **Confira:** `https://SEU-APP.vercel.app/api/health` deve mostrar `"status":"ok"` e `"healthy":true`. Entre no painel com seu e-mail e escolha **Português** no seletor de idioma.
-
-Para parar de pagar pelo envio: aba **Daemons** do projeto → `dm-worker` → **Scale** → 0.
 
 ## 4. Zernio: conectar a conta
 

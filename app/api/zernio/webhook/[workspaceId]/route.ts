@@ -4,8 +4,11 @@ import { prisma } from '@/lib/db/client';
 import { decryptToken } from '@/lib/meta/oauth';
 import { normalizeZernioEvent, verifyZernioSignature } from '@/lib/zernio/normalize-event';
 import { processInstagramWebhook } from '@/lib/queue/process-webhook';
+import { drainAfterResponse } from '@/lib/queue/drain-after-response';
 
 const eventEnvelopeSchema = z.object({ account: z.object({ id: z.string().min(1), platform: z.literal('instagram') }) });
+
+export const maxDuration = 300;
 
 export async function POST(request: Request, segmentData: { params: Promise<{ workspaceId: string }> }) {
   const { workspaceId } = await segmentData.params;
@@ -26,6 +29,7 @@ export async function POST(request: Request, segmentData: { params: Promise<{ wo
   if (!normalized) return NextResponse.json({ success: true, ignored: true });
   try {
     await processInstagramWebhook({ payload: normalized, provider: 'ZERNIO', workspaceId });
+    drainAfterResponse();
     return NextResponse.json({ success: true });
   } catch {
     return NextResponse.json({ error: 'Webhook processing failed; retry delivery.' }, { status: 500 });
