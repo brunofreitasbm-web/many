@@ -20,6 +20,21 @@ O Zernio é um serviço intermediário: a conexão usa o aplicativo dele, já ap
 
 Preços consultados em 25/12/2026.
 
+## Andamento (25/12/2026)
+
+| Item | Situação |
+|---|---|
+| Código na `main` | Feito |
+| Projeto `many` na Vercel, ligado ao repositório | Feito, ainda não publicado |
+| `NEXTAUTH_URL` e `COMMENT_DM_MAX_PER_HOUR` na Vercel | Feito |
+| Demais variáveis (passo 3) | Falta |
+| Banco, fila e processo de envio no Railway (passo 1) | Falta: conectar o Railway ao assistente ou criar à mão |
+| Repositório privado | Falta, feito à mão no GitHub |
+| Conta no Zernio e conexão (passo 4) | Falta |
+| Proteção de acesso da Vercel | Conferir depois da primeira publicação: pode barrar o Zernio |
+
+O passo 2 já está feito. Até o banco existir, é normal a publicação na Vercel falhar.
+
 ## 0. Preparar a conta do Instagram
 
 - [ ] Conta **Profissional** (Comercial ou Criador de conteúdo) e **pública**.
