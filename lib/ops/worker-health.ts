@@ -2,7 +2,8 @@ import { getRedisConnection } from "@/lib/queue/client";
 
 const WORKER_HEALTH_KEY = "health:worker:dm";
 const WORKER_ALERTS_KEY = "alerts:worker:dm";
-const WORKER_HEARTBEAT_TTL_SECONDS = 120;
+// On Vercel the heartbeat comes from a cron every 5 minutes, not from a process.
+const WORKER_HEARTBEAT_TTL_SECONDS = process.env.VERCEL ? 660 : 120;
 
 export interface WorkerHeartbeat {
   status: "running";

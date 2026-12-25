@@ -5,12 +5,16 @@
       "schedule": "0 5 * * *"
     },
     {
-      "path": "/api/cron/attach-next-reel",
-      "schedule": "0 6 * * *"
-    },
-    {
       "path": "/api/cron/snapshot-followers",
       "schedule": "0 7 * * *"
+    },
+    {
+      "path": "/api/cron/drain",
+      "schedule": "*/5 * * * *"
+    },
+    {
+      "path": "/api/cron/sweep",
+      "schedule": "7-59/15 * * * *"
     }
   ]
 }

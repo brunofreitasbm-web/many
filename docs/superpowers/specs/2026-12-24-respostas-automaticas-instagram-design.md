@@ -99,7 +99,7 @@ Link válido por 7 dias, de uso único e cancelável, sem acesso ao painel.
 - OpenReply trazido para `many`, numa versão fixada, mantendo a licença MIT (feito).
 - Subir a infraestrutura e conectar **uma** conta pelo Zernio, seguindo `docs/guia-etapa-1.md`.
 - Testar comentário, direct, resposta a story e toque em botão.
-- **Se passar:** seguir. **Se só comentário falhar:** usar a varredura periódica que o OpenReply já tem (a cada 5 min). **Se direct ou botão falhar:** parar e investigar antes de gastar com mais contas.
+- **Se passar:** seguir. **Se só comentário falhar:** usar a varredura periódica que o OpenReply já tem (a cada 15 min na Vercel). **Se direct ou botão falhar:** parar e investigar antes de gastar com mais contas.
 
 ### 2. Vários negócios e link para o sócio
 - Seletor e criação de negócios; escolha guardada em cookie e sempre conferida contra os acessos do usuário.
@@ -130,15 +130,15 @@ Link válido por 7 dias, de uso único e cancelável, sem acesso ao painel.
 
 - **Zernio:** conexão com o Instagram, envio e avisos de eventos.
 - **Vercel:** painel e recebimento dos eventos.
-- **Railway:** processo de envio sempre ligado, Redis e PostgreSQL. Plano Hobby: US$ 5/mês, com US$ 5 de uso incluídos (consultado em 24/12/2026).
-- **Banco no Railway, não no Supabase** (mudança em relação ao plano): o Supabase pode expor tabelas públicas pela API de dados, e aqui ficam tokens e conversas. Além disso, é o arranjo já documentado pelo OpenReply.
+- **Tudo na Vercel** (mudou em 25/12/2026, antes era Railway): painel, envio sob demanda em funções e tarefas agendadas (sem serviço sempre ligado, para não gerar custo extra), banco no Neon e fila no Redis Cloud pelo Marketplace.
+- **Banco no Neon, não no Supabase:** o Supabase pode expor tabelas públicas pela API de dados, e aqui ficam tokens e conversas.
 - **E-mail de login:** SMTP do Brevo, que você já usa, em `EMAIL_SERVER`; acesso restrito por `ALLOWED_EMAILS`.
 - **IA:** API da Anthropic, paga por uso, com modelo rápido e econômico e teto de gasto mensal.
 
 ## O que depende de você
 
 - Contas em modo Profissional e públicas.
-- Criar as contas no Railway, no Zernio e, na etapa 3, na Anthropic. As chaves vão direto nos painéis, nunca no chat.
+- Instalar o banco e a fila na Vercel, criar as contas no Zernio e, na etapa 3, na Anthropic. As chaves vão direto nos painéis, nunca no chat.
 - Escolher a conta do teste, a de menor risco.
 - O acordo dos sócios, antes de conectar as contas deles.
 - Por negócio, responder o que o sistema não conseguir descobrir sozinho.

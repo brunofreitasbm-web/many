@@ -9,6 +9,8 @@ export default defineConfig({
     path: "prisma/migrations",
   },
   datasource: {
-    url: process.env["DATABASE_URL"],
+    // Used by the Prisma CLI only (the app connects with DATABASE_URL). Migrations
+    // need a direct connection when DATABASE_URL points at a pooler (Neon).
+    url: process.env["DATABASE_URL_UNPOOLED"] || process.env["DATABASE_URL"],
   },
 });
