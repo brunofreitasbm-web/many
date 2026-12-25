@@ -38,6 +38,7 @@ const {
     },
     instagramAccount: {
       findUnique: vi.fn(),
+      findFirst: vi.fn(),
     },
     operationalEvent: {
       create: vi.fn(),
@@ -257,6 +258,7 @@ beforeEach(() => {
     workspaceId: "workspace_123",
   });
   mockPrisma.operationalEvent.create.mockResolvedValue({});
+  mockPrisma.instagramAccount.findFirst.mockResolvedValue(null);
   mockDecryptToken.mockReturnValue("decrypted_token");
   mockMatchKeywords.mockReturnValue({ matched: true, matchedKeyword: "LINK" });
   mockReserveWorkspaceDMSend.mockResolvedValue({
@@ -2166,4 +2168,11 @@ it("retains the public reply claim if sending succeeded but its log write failed
   await process({ ...createMockJob(), id: "next-poll" });
   expect(sendCommentReply).toHaveBeenCalledTimes(1);
   expect(mockSendPrivateReply).toHaveBeenCalledTimes(1);
+});
+
+it("sends nothing for a paused account, including jobs queued before the pause", async () => {
+  mockPrisma.instagramAccount.findFirst.mockResolvedValue({ id: "ig_account_row_1" });
+  await getProcessor()(createMockJob());
+  expect(mockSendPrivateReply).not.toHaveBeenCalled();
+  expect(mockSendDirectMessage).not.toHaveBeenCalled();
 });

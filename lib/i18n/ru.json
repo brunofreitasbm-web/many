@@ -468,5 +468,21 @@
   "{name} Campaign Report": "Отчёт по кампании «{name}»",
   "{type} post": "Пост {type}",
   "”": "»",
-  "← Campaigns": "← Кампании"
+  "← Campaigns": "← Кампании",
+  "Could not load the accounts": "Не удалось загрузить аккаунты",
+  "No Instagram account connected yet.": "Аккаунты Instagram ещё не подключены.",
+  "Answering": "Отвечает",
+  "Reconnect needed": "Нужно переподключить",
+  "No active campaign": "Нет активной кампании",
+  "Sends failing": "Ошибки отправки",
+  "Pause": "Приостановить",
+  "Could not save": "Не удалось сохранить",
+  "Nothing is answered while paused. On resume, keyword comments from the last 3 days may still be answered.": "На паузе ничего не отправляется. После возобновления на комментарии с ключевым словом за последние 3 дня ещё могут прийти ответы.",
+  "Sent today": "Отправлено сегодня",
+  "Failed today": "Ошибок сегодня",
+  "Active campaigns": "Активные кампании",
+  "Latest conversations": "Последние переписки",
+  "See reach": "Показать охват",
+  "Reach of the last 25 posts": "Охват последних 25 постов",
+  "No conversations yet": "Переписок пока нет"
 }
