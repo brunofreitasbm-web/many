@@ -80,6 +80,7 @@ interface WebhookEntry {
       mid?: string;
       text?: string;
       is_echo?: boolean;
+        reply_to?: { story?: { id?: string } };
       is_deleted?: boolean;
       is_unsupported?: boolean;
       attachments?: Array<{ type?: string }>;
@@ -88,6 +89,7 @@ interface WebhookEntry {
 }
 
 export interface WebhookMessageEvent {
+  storyReply?: boolean;
   instagramAccountId: string;
   messageId: string;
   messageText: string;
@@ -233,6 +235,7 @@ export function parseMessageEvents(
         messageId,
         messageText: text,
         senderId,
+        ...(message.reply_to?.story ? { storyReply: true } : {}),
       });
     }
   }

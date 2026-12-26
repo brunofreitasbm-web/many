@@ -1479,6 +1479,19 @@ describe("DM Worker — DM keyword trigger", () => {
     );
   });
 
+  it("answers one person's story replies with a campaign once a day", async () => {
+    mockPrisma.automation.findMany.mockResolvedValue([
+      { ...dmTriggerAutomation, dmTriggerEnabled: false, storyReplyEnabled: true },
+    ]);
+    mockPrisma.dmLog.findFirst.mockResolvedValue({ id: "sent-earlier" });
+
+    const processor = getProcessor();
+    await processor(createMockMessageJob({ storyReply: true }));
+
+    expect(mockSendDirectMessage).not.toHaveBeenCalled();
+    expect(mockReserveWorkspaceDMSend).not.toHaveBeenCalled();
+  });
+
   it("should not re-send when this message was already answered", async () => {
     mockPrisma.dmLog.findUnique.mockResolvedValue({ status: "SENT" });
 

@@ -12,6 +12,7 @@
  * follow / email / follow-up steps arrive in later turns.
  */
 
+import PublishFields, { EMPTY_PUBLISH_DRAFT, type PublishDraft } from "@/components/publish-fields";
 import { useI18n } from "@/lib/i18n/provider";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -25,7 +26,7 @@ import {
   type ImportRow,
 } from "@/lib/import-queue";
 
-type TriggerScope = "specific" | "any" | "next";
+type TriggerScope = "specific" | "any" | "next" | "publish" | "story";
 type MatchMode = "specific" | "any";
 
 interface LoadedCampaign {
@@ -39,6 +40,9 @@ interface LoadedCampaign {
   matchAnyWord: boolean;
   wholeWordMatch?: boolean;
   dmTriggerEnabled: boolean;
+  storyReplyEnabled: boolean;
+  zernioPostId: string | null;
+  publishError: string | null;
   dmMessage: string;
   openingDmEnabled: boolean;
   openingDmMessage: string | null;
@@ -160,6 +164,8 @@ export default function CampaignBuilder({ mode, campaignId }: CampaignBuilderPro
 
   const [matchMode, setMatchMode] = useState<MatchMode>("specific");
   const [keywordText, setKeywordText] = useState("");
+  const [publishDraft, setPublishDraft] = useState<PublishDraft>(EMPTY_PUBLISH_DRAFT);
+  const [publishError, setPublishError] = useState<string | null>(null);
   const [wholeWordMatch, setWholeWordMatch] = useState(true);
   const [dmTriggerEnabled, setDmTriggerEnabled] = useState(false);
 
@@ -256,8 +262,17 @@ export default function CampaignBuilder({ mode, campaignId }: CampaignBuilderPro
         setName(c.name);
         setSelectedAccountId(c.instagramAccountId);
         setTriggerScope(
-          c.matchAnyPost ? "any" : c.pendingNextReel ? "next" : "specific"
+          c.storyReplyEnabled
+            ? "story"
+            : c.matchAnyPost
+              ? "any"
+              : c.pendingNextReel
+                ? "next"
+                : !c.postId && (c.zernioPostId || c.publishError)
+                  ? "publish"
+                  : "specific"
         );
+        setPublishError(c.publishError);
         setPostId(c.postId);
         setPostUrl(c.postUrl);
         setMatchMode(c.matchAnyWord ? "any" : "specific");
@@ -369,6 +384,11 @@ export default function CampaignBuilder({ mode, campaignId }: CampaignBuilderPro
   }, [mode]);
   /* eslint-enable react-hooks/set-state-in-effect */
 
+  // Story campaigns answer a DM, so the comment-only options do not apply.
+  const isStory =
+    triggerScope === "story" ||
+    (triggerScope === "publish" && mode === "new" && publishDraft.format === "story");
+
   const username =
     accounts.find((a) => a.id === selectedAccountId)?.username ?? "yourbrand";
 
@@ -397,8 +417,13 @@ export default function CampaignBuilder({ mode, campaignId }: CampaignBuilderPro
     if (matchMode === "specific" && keywords.length === 0)
       return setError(t("Add at least one keyword, or switch to any word."));
     if (!dmMessage.trim()) return setError(t("Add the DM with the link."));
-    if (openingDmEnabled && (!openingDmMessage.trim() || !openingDmButtonLabel.trim()))
+    const publishing = mode === "new" && triggerScope === "publish";
+    if (publishing && !publishDraft.mediaUrl)
+      return setError(t("Choose the photo or video to publish."));
+    if (!isStory && openingDmEnabled && (!openingDmMessage.trim() || !openingDmButtonLabel.trim()))
       return setError(t("Your opening DM needs a message and a button label."));
+
+    if (publishing && !window.confirm(t("This will publish to @{username}. Continue?", { username }))) return;
 
     setSaving(true);
 
@@ -412,13 +437,25 @@ export default function CampaignBuilder({ mode, campaignId }: CampaignBuilderPro
       matchAnyWord: matchMode === "any",
       keywords: matchMode === "any" ? [] : keywords,
       wholeWordMatch,
-      dmTriggerEnabled,
+      storyReplyEnabled: isStory,
+      publish: publishing
+        ? {
+            mediaUrl: publishDraft.mediaUrl,
+            format: publishDraft.format,
+            caption: publishDraft.format === "feed" ? publishDraft.caption : "",
+            scheduledFor: publishDraft.scheduledAt
+              ? new Date(publishDraft.scheduledAt).toISOString()
+              : null,
+            requestId: crypto.randomUUID(),
+          }
+        : undefined,
+      dmTriggerEnabled: !isStory && dmTriggerEnabled,
       dmMessage,
-      openingDmEnabled,
-      openingDmMessage: openingDmEnabled ? openingDmMessage : null,
-      openingDmButtonLabel: openingDmEnabled ? openingDmButtonLabel : null,
-      publicReplyEnabled,
-      publicReplyMessages: publicReplyEnabled
+      openingDmEnabled: !isStory && openingDmEnabled,
+      openingDmMessage: !isStory && openingDmEnabled ? openingDmMessage : null,
+      openingDmButtonLabel: !isStory && openingDmEnabled ? openingDmButtonLabel : null,
+      publicReplyEnabled: !isStory && publicReplyEnabled,
+      publicReplyMessages: !isStory && publicReplyEnabled
         ? publicReplyMessages.map((m) => m.trim()).filter(Boolean)
         : [],
       trackedDestinationUrl: trackedDestinationUrl.trim() || "",
@@ -672,7 +709,7 @@ export default function CampaignBuilder({ mode, campaignId }: CampaignBuilderPro
           )}
         </div>
 
-        <Section title={t("When someone comments on")}>
+        <Section title={isStory && triggerScope === "story" ? t("When someone replies to") : t("When someone comments on")}>
           <Radio
             checked={triggerScope === "specific"}
             onSelect={() => setTriggerScope("specific")}
@@ -701,9 +738,33 @@ export default function CampaignBuilder({ mode, campaignId }: CampaignBuilderPro
           >
             {t("next post or reel")}
           </Radio>
+          {(mode === "new" || triggerScope === "publish") && (
+            <Radio
+              checked={triggerScope === "publish"}
+              onSelect={() => setTriggerScope("publish")}
+            >
+              {t("a new post I publish from here")}
+            </Radio>
+          )}
+          {triggerScope === "publish" &&
+            (mode === "new" ? (
+              <PublishFields draft={publishDraft} onChange={setPublishDraft} />
+            ) : (
+              <p className="text-xs text-muted">
+                {publishError
+                  ? `${t("Publishing failed")}: ${publishError}`
+                  : t("The post is scheduled. The campaign links to it once Instagram publishes it.")}
+              </p>
+            ))}
+          <Radio
+            checked={triggerScope === "story"}
+            onSelect={() => setTriggerScope("story")}
+          >
+            {t("my stories (a reply)")}
+          </Radio>
         </Section>
 
-        <Section title={t("And this comment has")}>
+        <Section title={isStory ? t("And the reply has") : t("And this comment has")}>
           <Radio
             checked={matchMode === "specific"}
             onSelect={() => setMatchMode("specific")}
@@ -739,6 +800,7 @@ export default function CampaignBuilder({ mode, campaignId }: CampaignBuilderPro
           >
             {t("any word")}
           </Radio>
+          {!isStory && (<>
           <div className="flex items-center justify-between gap-3 rounded-lg border border-border px-3 py-2.5">
             <span className="text-sm text-foreground">
               {t("also reply when someone DMs")}{" "}
@@ -812,9 +874,11 @@ export default function CampaignBuilder({ mode, campaignId }: CampaignBuilderPro
               </p>
             </div>
           )}
+          </>)}
         </Section>
 
         <Section title={t("They will get")}>
+          {!isStory && (
           <div className="rounded-lg border border-border p-3">
             <div className="flex items-center justify-between">
               <span className="text-sm text-foreground">{t("an opening DM")}</span>
@@ -843,6 +907,7 @@ export default function CampaignBuilder({ mode, campaignId }: CampaignBuilderPro
               </div>
             )}
           </div>
+          )}
           <div className="mt-3 rounded-lg border border-border p-3">
             <div className="flex items-center justify-between">
               <span className="text-sm text-foreground">
@@ -1006,10 +1071,10 @@ export default function CampaignBuilder({ mode, campaignId }: CampaignBuilderPro
             postThumb={postThumb}
             caption={postCaption}
             sampleComment={keywords[0] ?? ""}
-            dmTriggerEnabled={dmTriggerEnabled}
-            publicReplyEnabled={publicReplyEnabled}
+            dmTriggerEnabled={isStory || dmTriggerEnabled}
+            publicReplyEnabled={!isStory && publicReplyEnabled}
             publicReplyMessage={publicReplyMessages.find((m) => m.trim()) ?? ""}
-            openingDmEnabled={openingDmEnabled}
+            openingDmEnabled={!isStory && openingDmEnabled}
             openingDmMessage={openingDmMessage}
             openingDmButtonLabel={openingDmButtonLabel}
             revealMessage={dmMessage}

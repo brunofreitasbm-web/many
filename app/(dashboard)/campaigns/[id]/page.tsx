@@ -20,6 +20,9 @@ interface Campaign {
   postId: string | null;
   postUrl: string | null;
   pendingNextReel: boolean;
+  storyReplyEnabled: boolean;
+  zernioPostId: string | null;
+  publishError: string | null;
   matchAnyPost: boolean;
   keywords: string[];
   matchAnyWord: boolean;
@@ -153,7 +156,13 @@ export default function CampaignDetailPage() {
   const hasLink = Boolean(campaign.trackedLinks?.[0]?.destinationUrl);
   const hasSecondLink = Boolean(campaign.trackedLinks?.[1]?.destinationUrl);
 
-  const trigger = campaign.matchAnyPost
+  const trigger = campaign.storyReplyEnabled
+    ? t("my stories (a reply)")
+    : campaign.publishError
+      ? `${t("Publishing failed")}: ${campaign.publishError}`
+      : campaign.zernioPostId && !campaign.postId
+        ? t("Post scheduled")
+        : campaign.matchAnyPost
     ? t("Any post or reel")
     : campaign.pendingNextReel
       ? t("Your next reel")
@@ -194,7 +203,7 @@ export default function CampaignDetailPage() {
           </span>
         </div>
 
-        <Summary title={t("When someone comments on")}>
+        <Summary title={campaign.storyReplyEnabled ? t("When someone replies to") : t("When someone comments on")}>
           <div className="flex items-center gap-3">
             {postThumb ? (
               // eslint-disable-next-line @next/next/no-img-element

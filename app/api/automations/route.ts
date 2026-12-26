@@ -19,6 +19,9 @@ import {
   canManageWorkspace,
   getCurrentWorkspaceContext,
 } from "@/lib/workspace-access";
+import { decryptToken } from "@/lib/meta/oauth";
+import { MetaApiError } from "@/lib/meta/client";
+import { createZernioPost } from "@/lib/zernio/publish";
 
 // This list is read-your-writes (created/imported campaigns must show up
 // immediately), so never cache it at the route or CDN layer.
@@ -37,6 +40,17 @@ const createAutomationSchema = z
     matchAnyWord: z.boolean().optional().default(false),
     dmTriggerEnabled: z.boolean().optional().default(false),
     dmMessage: z.string().min(1).max(1000),
+    storyReplyEnabled: z.boolean().optional().default(false),
+    // Schedule a new post together with its campaign.
+    publish: z
+      .object({
+        mediaUrl: z.string().url().startsWith("https://"),
+        format: z.enum(["feed", "story"]),
+        caption: z.string().max(2200).optional().default(""),
+        scheduledFor: z.string().datetime().optional().nullable(),
+        requestId: z.string().uuid(),
+      })
+      .optional(),
     openingDmEnabled: z.boolean().optional().default(false),
     openingDmMessage: z.string().max(1000).optional().nullable(),
     openingDmButtonLabel: z.string().max(64).optional().nullable(),
@@ -72,7 +86,8 @@ const createAutomationSchema = z
   })
   // A campaign must target a specific post, any post, or the next reel.
   .refine(
-    (d) => d.matchAnyPost || d.pendingNextReel || Boolean(d.postId),
+    (d) =>
+      d.matchAnyPost || d.pendingNextReel || Boolean(d.postId) || d.storyReplyEnabled || Boolean(d.publish),
     { message: "Choose which post(s) trigger the campaign", path: ["postId"] }
   )
   // And it must match either specific words or any word.
@@ -100,6 +115,7 @@ const updateAutomationSchema = z.object({
   keywords: z.array(z.string().min(1).max(50)).max(10).optional(),
   matchAnyWord: z.boolean().optional(),
   dmTriggerEnabled: z.boolean().optional(),
+  storyReplyEnabled: z.boolean().optional(),
   dmMessage: z.string().min(1).max(1000).optional(),
   openingDmEnabled: z.boolean().optional(),
   openingDmMessage: z.string().max(1000).optional().nullable(),
@@ -358,10 +374,34 @@ export async function POST(request: NextRequest) {
     secondaryLabel: parsed.data.secondaryButtonLabel,
   });
 
-  const { pendingNextReel, matchAnyPost, matchAnyWord, openingDmEnabled } =
-    parsed.data;
+  const { publish } = parsed.data;
+  let apiKey = "";
+  if (publish) {
+    const connection =
+      instagramAccount.provider === "ZERNIO" && instagramAccount.zernioAccountId
+        ? await prisma.zernioConnection.findUnique({ where: { workspaceId } })
+        : null;
+    if (!connection) {
+      return NextResponse.json(
+        { success: false, error: "Publishing needs an account connected through Zernio." },
+        { status: 400 }
+      );
+    }
+    apiKey = decryptToken(connection.apiKey);
+  }
+  const publishAt = publish
+    ? new Date(publish.scheduledFor ?? Date.now())
+    : null;
+
+  // What triggers the campaign follows from the post being published.
+  const storyReplyEnabled = publish ? publish.format === "story" : parsed.data.storyReplyEnabled;
+  const pendingNextReel = publish ? false : parsed.data.pendingNextReel;
+  const matchAnyPost = publish ? false : parsed.data.matchAnyPost;
+  const { matchAnyWord } = parsed.data;
+  // A story reply is already a DM, so it needs no opening message.
+  const openingDmEnabled = parsed.data.openingDmEnabled && !storyReplyEnabled;
   // A post is only stored for the "specific post" trigger.
-  const isSpecificPost = !pendingNextReel && !matchAnyPost;
+  const isSpecificPost = !publish && !storyReplyEnabled && !pendingNextReel && !matchAnyPost;
   const publicReplyList = (
     parsed.data.publicReplyMessages.length > 0
       ? parsed.data.publicReplyMessages
@@ -381,9 +421,11 @@ export async function POST(request: NextRequest) {
       postUrl: isSpecificPost ? parsed.data.postUrl : null,
       pendingNextReel,
       matchAnyPost,
+      storyReplyEnabled,
+      publishAt,
       keywords: matchAnyWord ? [] : parsed.data.keywords,
       matchAnyWord,
-      dmTriggerEnabled: parsed.data.dmTriggerEnabled,
+      dmTriggerEnabled: !storyReplyEnabled && parsed.data.dmTriggerEnabled,
       dmMessage: parsed.data.dmMessage,
       openingDmEnabled,
       openingDmMessage: openingDmEnabled
@@ -407,7 +449,7 @@ export async function POST(request: NextRequest) {
       followUpDelayMinutes: parsed.data.followUpEnabled
         ? parsed.data.followUpDelayMinutes
         : 0,
-      publicReplyEnabled: parsed.data.publicReplyEnabled,
+      publicReplyEnabled: !storyReplyEnabled && parsed.data.publicReplyEnabled,
       publicReplyMessages: parsed.data.publicReplyEnabled
         ? publicReplyList
         : [],
@@ -427,6 +469,42 @@ export async function POST(request: NextRequest) {
       trackedLinks: true,
     },
   });
+
+  if (publish) {
+    try {
+      const zernioPostId = await createZernioPost({
+        apiKey,
+        accountId: instagramAccount.zernioAccountId!,
+        idempotencyKey: publish.requestId,
+        mediaUrl: publish.mediaUrl,
+        format: publish.format,
+        caption: publish.caption,
+        scheduledFor: publishAt,
+      });
+      await prisma.automation.update({ where: { id: automation.id }, data: { zernioPostId } });
+    } catch (error) {
+      // A refusal means nothing was scheduled. Anything else is uncertain, so
+      // the campaign stays, paused, until someone looks.
+      const refused = error instanceof MetaApiError && error.code < 500;
+      if (refused) {
+        await prisma.automation.delete({ where: { id: automation.id } });
+      } else {
+        await prisma.automation.update({
+          where: { id: automation.id },
+          data: { isActive: false, publishError: "Unconfirmed. Check Zernio before trying again." },
+        });
+      }
+      return NextResponse.json(
+        {
+          success: false,
+          error: refused
+            ? "Zernio refused the post. Check the file format and size."
+            : "Publishing is unconfirmed. Check Zernio before trying again; the campaign was saved paused.",
+        },
+        { status: 502 }
+      );
+    }
+  }
 
   return NextResponse.json(
     { success: true, data: automation },
@@ -529,6 +607,16 @@ export async function PATCH(request: NextRequest) {
     automationData.postId = null;
     automationData.postUrl = null;
   }
+  // Choosing another trigger drops a post that was still waiting to publish.
+  const choseTrigger =
+    Boolean(automationData.postId) || automationData.matchAnyPost === true || automationData.pendingNextReel === true;
+  const publishReset = choseTrigger ? { zernioPostId: null, publishAt: null, publishError: null } : {};
+  if (automationData.storyReplyEnabled === true) {
+    automationData.postId = null;
+    automationData.postUrl = null;
+    automationData.matchAnyPost = false;
+    automationData.pendingNextReel = false;
+  }
   // Keep the public-reply variations list and the legacy single field in sync.
   if (automationData.publicReplyMessages !== undefined) {
     const list = automationData.publicReplyMessages
@@ -548,7 +636,7 @@ export async function PATCH(request: NextRequest) {
   const updated = await prisma.$transaction(async (tx) => {
     const campaign = await tx.automation.update({
       where: { id: automationId },
-      data: automationData,
+      data: { ...automationData, ...publishReset },
     });
 
     await syncCampaignLinks(tx, {

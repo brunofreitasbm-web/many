@@ -78,6 +78,7 @@ export interface ProcessMessageJob {
   messageId: string;
   messageText: string;
   senderId: string;
+  storyReply?: boolean;
 }
 
 export type DmQueueJob =
