@@ -20,6 +20,9 @@ interface Campaign {
   postId: string | null;
   postUrl: string | null;
   pendingNextReel: boolean;
+  storyReplyEnabled: boolean;
+  zernioPostId: string | null;
+  publishError: string | null;
   matchAnyPost: boolean;
   keywords: string[];
   matchAnyWord: boolean;
@@ -437,6 +440,20 @@ export default function CampaignsPage() {
                       {t("Waiting for next reel")}
                     </span>
                   )}
+                  {auto.storyReplyEnabled && (
+                    <span className="shrink-0 rounded-full bg-accent/10 px-2 py-0.5 text-xs font-medium text-accent">
+                      {t("Story replies")}
+                    </span>
+                  )}
+                  {auto.publishError ? (
+                    <span title={auto.publishError} className="shrink-0 rounded-full bg-error/10 px-2 py-0.5 text-xs font-medium text-error">
+                      {t("Publishing failed")}
+                    </span>
+                  ) : auto.zernioPostId && !auto.postId ? (
+                    <span className="shrink-0 rounded-full bg-amber-500/10 px-2 py-0.5 text-xs font-medium text-warning">
+                      {t("Post scheduled")}
+                    </span>
+                  ) : null}
                   {auto.requireFollow && (
                     <span className="shrink-0 rounded-full bg-accent/10 px-2 py-0.5 text-xs font-medium text-accent">
                       {t("Follow gate")}

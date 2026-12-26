@@ -61,6 +61,7 @@ import {
   renderMessageWithoutLink,
 } from "@/lib/tracking/message";
 import { TRACKED_LINK_ORDER } from "@/lib/tracking/link-order";
+import { selectDmCampaigns } from "@/lib/automation/dm-trigger";
 import { hashRecipientId } from "@/lib/tracking/server";
 
 import { ZernioApiError } from "@/lib/zernio/client";
@@ -1456,12 +1457,14 @@ async function processFollowUp(job: Job<ProcessFollowUpJob>): Promise<void> {
  * Dedup is per inbound message id, so each message triggers at most one reply.
  */
 async function processMessage(job: Job<ProcessMessageJob>): Promise<void> {
-  const { instagramAccountId, messageId, messageText, senderId } = job.data;
+  const { instagramAccountId, messageId, messageText, senderId, storyReply } = job.data;
 
   const automations = await prisma.automation.findMany({
     where: {
       ...connectionScope(job.data),
-      dmTriggerEnabled: true,
+      ...(storyReply
+        ? { OR: [{ dmTriggerEnabled: true }, { storyReplyEnabled: true }] }
+        : { dmTriggerEnabled: true }),
       isActive: true,
       instagramAccount: { instagramId: instagramAccountId },
     },
@@ -1478,16 +1481,26 @@ async function processMessage(job: Job<ProcessMessageJob>): Promise<void> {
 
   const dedupeId = `dm:${messageId}`;
 
-  for (const automation of automations) {
-    const matchResult = automation.matchAnyWord
-      ? { matched: true, matchedKeyword: null }
-      : matchKeywords(
-          messageText,
-          automation.keywords,
-          automation.wholeWordMatch
-        );
+  const matches = selectDmCampaigns(automations, {
+    text: messageText,
+    storyReply: Boolean(storyReply),
+  });
 
-    if (!matchResult.matched) continue;
+  for (const { automation, matchedKeyword } of matches) {
+    // Someone replying to several stories gets this campaign once a day.
+    if (storyReply && automation.storyReplyEnabled) {
+      const recent = await prisma.dmLog.findFirst({
+        where: {
+          automationId: automation.id,
+          commenterId: senderId,
+          status: "SENT",
+          commentId: { not: dedupeId },
+          dmSentAt: { gte: new Date(Date.now() - 24 * 60 * 60 * 1000) },
+        },
+        select: { id: true },
+      });
+      if (recent) continue;
+    }
 
     const existingLog = await prisma.dmLog.findUnique({
       where: {
@@ -1515,7 +1528,7 @@ async function processMessage(job: Job<ProcessMessageJob>): Promise<void> {
       commenterId: senderId,
       commentText: messageText,
       commentId: dedupeId,
-      matchedKeyword: matchResult.matchedKeyword,
+      matchedKeyword,
     };
 
     if (!hasInstagramCredentials(automation.instagramAccount)) {

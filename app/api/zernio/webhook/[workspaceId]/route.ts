@@ -5,6 +5,7 @@ import { decryptToken } from '@/lib/meta/oauth';
 import { normalizeZernioEvent, verifyZernioSignature } from '@/lib/zernio/normalize-event';
 import { processInstagramWebhook } from '@/lib/queue/process-webhook';
 import { drainAfterResponse } from '@/lib/queue/drain-after-response';
+import { attachPublishedPosts } from '@/lib/zernio/publish';
 
 const eventEnvelopeSchema = z.object({ account: z.object({ id: z.string().min(1), platform: z.literal('instagram') }) });
 
@@ -28,6 +29,8 @@ export async function POST(request: Request, segmentData: { params: Promise<{ wo
   const normalized = normalizeZernioEvent({ payload, account });
   if (!normalized) return NextResponse.json({ success: true, ignored: true });
   try {
+    // A comment on a post published from the panel may arrive before the sweep.
+    if (normalized.entry[0]?.changes) await attachPublishedPosts(account.id);
     await processInstagramWebhook({ payload: normalized, provider: 'ZERNIO', workspaceId });
     drainAfterResponse();
     return NextResponse.json({ success: true });

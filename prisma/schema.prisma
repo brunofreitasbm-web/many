@@ -207,6 +207,12 @@ model Automation {
   // keywords above. Independent of the post trigger — a DM has no media, so
   // postId / matchAnyPost do not apply to it.
   dmTriggerEnabled Boolean @default(false)
+  // Answer replies to the account's stories with this campaign.
+  storyReplyEnabled Boolean @default(false)
+  // A post scheduled from the panel. postId is filled in once it is published.
+  zernioPostId String?
+  publishAt    DateTime?
+  publishError String?
   dmMessage      String
   openingDmEnabled     Boolean @default(false)
   openingDmMessage     String?
